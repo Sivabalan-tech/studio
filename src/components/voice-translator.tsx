@@ -3,10 +3,11 @@
 import { improveTranslationAccuracy, type ImproveTranslationAccuracyOutput } from '@/ai/flows/improve-translation-accuracy';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { Copy, Loader2, Mic, MicOff, Sparkles, Download } from 'lucide-react';
+import { Copy, Download, Loader2, Mic, MicOff, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Textarea } from './ui/textarea';
 
 // Define the SpeechRecognition interface for TypeScript
@@ -16,9 +17,24 @@ interface CustomSpeechRecognition extends SpeechRecognition {
   lang: string;
 }
 
+const supportedLanguages = [
+  { code: 'en-US', name: 'English (US)' },
+  { code: 'es-ES', name: 'Spanish (Spain)' },
+  { code: 'fr-FR', name: 'French (France)' },
+  { code: 'de-DE', name: 'German (Germany)' },
+  { code: 'it-IT', name: 'Italian (Italy)' },
+  { code: 'ja-JP', name: 'Japanese' },
+  { code: 'ko-KR', name: 'Korean' },
+  { code: 'zh-CN', name: 'Chinese (Mandarin)' },
+  { code: 'ru-RU', name: 'Russian' },
+  { code: 'pt-BR', name: 'Portuguese (Brazil)' },
+  { code: 'hi-IN', name: 'Hindi' },
+];
+
 export default function VoiceTranslator() {
   const [isRecording, setIsRecording] = useState(false);
   const [transcript, setTranscript] = useState('');
+  const [language, setLanguage] = useState('en-US');
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const finalTranscriptRef = useRef('');
@@ -40,7 +56,7 @@ export default function VoiceTranslator() {
     const recognition = new SpeechRecognition() as CustomSpeechRecognition;
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = 'en-US';
+    recognition.lang = language;
 
     recognition.onstart = () => {
       setIsRecording(true);
@@ -61,7 +77,8 @@ export default function VoiceTranslator() {
     
     recognition.onresult = (event) => {
       let interimTranscript = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+      finalTranscriptRef.current = ''
+      for (let i = 0; i < event.results.length; i++) {
         const transcriptPart = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
           finalTranscriptRef.current += transcriptPart + ' ';
@@ -77,7 +94,7 @@ export default function VoiceTranslator() {
     return () => {
       recognitionRef.current?.stop();
     }
-  }, [toast]);
+  }, [toast, language]);
 
   const handleToggleRecording = () => {
     if (isRecording) {
@@ -159,27 +176,41 @@ export default function VoiceTranslator() {
         </p>
       </header>
 
-      <Button
-        size="lg"
-        onClick={handleToggleRecording}
-        className={cn(
-          "w-48 h-16 rounded-full text-lg font-semibold shadow-lg transition-all duration-300 transform hover:scale-105",
-          isRecording ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary/90'
-        )}
-        aria-label={isRecording ? 'Stop Recording' : 'Start Recording'}
-      >
-        {isRecording ? (
-          <>
-            <MicOff className="mr-2 h-6 w-6 animate-pulse" />
-            Stop
-          </>
-        ) : (
-          <>
-            <Mic className="mr-2 h-6 w-6" />
-            Start
-          </>
-        )}
-      </Button>
+      <div className="flex flex-col sm:flex-row items-center gap-4">
+        <Select value={language} onValueChange={setLanguage} disabled={isRecording}>
+          <SelectTrigger className="w-[220px]">
+            <SelectValue placeholder="Select Language" />
+          </SelectTrigger>
+          <SelectContent>
+            {supportedLanguages.map(lang => (
+              <SelectItem key={lang.code} value={lang.code}>{lang.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Button
+          size="lg"
+          onClick={handleToggleRecording}
+          className={cn(
+            "w-48 h-12 rounded-full text-lg font-semibold shadow-lg transition-all duration-300 transform hover:scale-105",
+            isRecording ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary/90'
+          )}
+          aria-label={isRecording ? 'Stop Recording' : 'Start Recording'}
+        >
+          {isRecording ? (
+            <>
+              <MicOff className="mr-2 h-6 w-6 animate-pulse" />
+              Stop
+            </>
+          ) : (
+            <>
+              <Mic className="mr-2 h-6 w-6" />
+              Start
+            </>
+          )}
+        </Button>
+      </div>
+
 
       <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-8">
         <Card className="w-full shadow-lg">

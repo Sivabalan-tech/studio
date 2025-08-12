@@ -1,0 +1,269 @@
+"use client";
+
+import { improveTranslationAccuracy, type ImproveTranslationAccuracyOutput } from '@/ai/flows/improve-translation-accuracy';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+import { Copy, Loader2, Mic, MicOff, Sparkles, Download } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from './ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card';
+import { Textarea } from './ui/textarea';
+
+// Define the SpeechRecognition interface for TypeScript
+interface CustomSpeechRecognition extends SpeechRecognition {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+}
+
+export default function VoiceTranslator() {
+  const [isRecording, setIsRecording] = useState(false);
+  const [finalTranscript, setFinalTranscript] = useState('');
+  const [interimTranscript, setInterimTranscript] = useState('');
+  const [isRefining, setIsRefining] = useState(false);
+  const [refinedResult, setRefinedResult] = useState<ImproveTranslationAccuracyOutput | null>(null);
+
+  const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      toast({
+        variant: "destructive",
+        title: "Browser Not Supported",
+        description: "Your browser does not support the Web Speech API. Please try Chrome or Safari.",
+      });
+      return;
+    }
+
+    const recognition = new SpeechRecognition() as CustomSpeechRecognition;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    recognition.onstart = () => {
+      setIsRecording(true);
+      setRefinedResult(null);
+    };
+
+    recognition.onend = () => {
+      setIsRecording(false);
+    };
+
+    recognition.onerror = (event) => {
+      toast({
+        variant: 'destructive',
+        title: 'Speech Recognition Error',
+        description: `An error occurred: ${event.error}`,
+      });
+      setIsRecording(false);
+    };
+    
+    recognition.onresult = (event) => {
+      let interim = '';
+      let final = '';
+
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
+        if (event.results[i].isFinal) {
+          final += event.results[i][0].transcript;
+        } else {
+          interim += event.results[i][0].transcript;
+        }
+      }
+      
+      setInterimTranscript(interim);
+      if (final) {
+        setFinalTranscript(prev => prev ? `${prev.trim()} ${final.trim()}`.trim() : final.trim());
+        setInterimTranscript('');
+      }
+    };
+    
+    recognitionRef.current = recognition;
+
+    return () => {
+      recognitionRef.current?.stop();
+    }
+  }, [toast]);
+
+  const handleToggleRecording = () => {
+    if (isRecording) {
+      recognitionRef.current?.stop();
+    } else {
+      setFinalTranscript('');
+      setInterimTranscript('');
+      recognitionRef.current?.start();
+    }
+  };
+
+  const handleCopy = async (text: string, type: string) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({
+        title: `${type} Copied!`,
+        description: 'The text has been copied to your clipboard.',
+      });
+    } catch (err) {
+      toast({
+        variant: 'destructive',
+        title: 'Copy Failed',
+        description: 'Could not copy text to clipboard.',
+      });
+    }
+  };
+
+  const handleRefineText = async () => {
+    if (!finalTranscript.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Nothing to Refine',
+        description: 'Please record some audio first.',
+      });
+      return;
+    }
+    setIsRefining(true);
+    setRefinedResult(null);
+    try {
+      const result = await improveTranslationAccuracy({ text: finalTranscript });
+      setRefinedResult(result);
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'AI Refinement Failed',
+        description: 'An error occurred while refining the text.',
+      });
+    } finally {
+      setIsRefining(false);
+    }
+  };
+
+  const handleSave = () => {
+    if (!finalTranscript.trim()) return;
+    const blob = new Blob([finalTranscript], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'linguascribe-transcript.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast({ title: 'Transcript Saved!' });
+  };
+
+  const fullTranscript = `${finalTranscript} ${interimTranscript}`.trim();
+
+  return (
+    <div className="flex flex-col items-center justify-center gap-8">
+      <header className="text-center">
+        <h1 className="text-4xl md:text-5xl font-bold font-headline bg-gradient-to-r from-primary to-accent text-transparent bg-clip-text">
+          LinguaScribe
+        </h1>
+        <p className="mt-2 text-lg text-muted-foreground">
+          Translate, Transcribe, and Refine with AI.
+        </p>
+      </header>
+
+      <Button
+        size="lg"
+        onClick={handleToggleRecording}
+        className={cn(
+          "w-48 h-16 rounded-full text-lg font-semibold shadow-lg transition-all duration-300 transform hover:scale-105",
+          isRecording ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary/90'
+        )}
+        aria-label={isRecording ? 'Stop Recording' : 'Start Recording'}
+      >
+        {isRecording ? (
+          <>
+            <MicOff className="mr-2 h-6 w-6 animate-pulse" />
+            Stop
+          </>
+        ) : (
+          <>
+            <Mic className="mr-2 h-6 w-6" />
+            Start
+          </>
+        )}
+      </Button>
+
+      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-8">
+        <Card className="w-full shadow-lg">
+          <CardHeader>
+            <CardTitle>Live Transcript</CardTitle>
+            <CardDescription>
+              Your translated voice appears here in real-time.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              readOnly
+              value={fullTranscript}
+              placeholder="Start recording to see your transcript..."
+              className="h-64 resize-none text-base bg-background"
+            />
+            {isRecording && <p className='text-sm text-muted-foreground mt-2'>Listening...</p>}
+          </CardContent>
+          <CardFooter className="flex-col sm:flex-row gap-2">
+            <Button variant="outline" onClick={() => handleCopy(finalTranscript, 'Transcript')} disabled={!finalTranscript}>
+              <Copy className="mr-2 h-4 w-4" /> Copy
+            </Button>
+            <Button onClick={handleSave} variant="outline" disabled={!finalTranscript}>
+              <Download className="mr-2 h-4 w-4" /> Save
+            </Button>
+            <Button onClick={handleRefineText} disabled={!finalTranscript || isRefining} className="bg-accent hover:bg-accent/90">
+              <Sparkles className="mr-2 h-4 w-4" /> Refine with AI
+            </Button>
+          </CardFooter>
+        </Card>
+
+        <div className="w-full">
+          {isRefining && (
+            <div className="flex flex-col items-center justify-center h-full rounded-lg border border-dashed shadow-sm p-8">
+              <Loader2 className="h-12 w-12 animate-spin text-primary" />
+              <p className="mt-4 text-muted-foreground">AI is refining your text...</p>
+            </div>
+          )}
+          {refinedResult && (
+            <Card className="w-full shadow-lg animate-in fade-in-50">
+              <CardHeader>
+                <CardTitle>AI Refinement</CardTitle>
+                <CardDescription>
+                  Improved text with grammar corrections and new phrasings.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <h3 className="font-semibold mb-2">Refined Text</h3>
+                  <div className='p-4 bg-muted/50 rounded-md relative group'>
+                    <p className="text-foreground/90">{refinedResult.refinedText}</p>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute top-2 right-2 h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                      onClick={() => handleCopy(refinedResult.refinedText, 'Refined Text')}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                {refinedResult.alternativePhrasings && refinedResult.alternativePhrasings.length > 0 && (
+                  <div>
+                    <h3 className="font-semibold mb-2">Alternative Phrasings</h3>
+                    <ul className="space-y-2 list-disc list-inside text-foreground/80">
+                      {refinedResult.alternativePhrasings.map((phrase, index) => (
+                        <li key={index}>{phrase}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

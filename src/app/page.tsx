@@ -1,3 +1,9 @@
+import VoiceTranslator from '@/components/voice-translator';
+
 export default function Home() {
-  return <></>;
+  return (
+    <main className="container mx-auto px-4 py-8 md:py-12">
+      <VoiceTranslator />
+    </main>
+  );
 }

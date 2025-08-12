@@ -78,17 +78,16 @@ export default function VoiceTranslator() {
     
     recognition.onresult = (event) => {
       let interim_transcript = '';
-      let final_transcript = '';
-
-      for (let i = 0; i < event.results.length; ++i) {
+      
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
         if (event.results[i].isFinal) {
-          final_transcript += event.results[i][0].transcript;
+          finalTranscriptRef.current += event.results[i][0].transcript;
         } else {
           interim_transcript += event.results[i][0].transcript;
         }
       }
-      finalTranscriptRef.current = final_transcript;
-      setTranscript(final_transcript + interim_transcript);
+
+      setTranscript(finalTranscriptRef.current + interim_transcript);
     };
     
     recognitionRef.current = recognition;

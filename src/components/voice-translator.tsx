@@ -18,10 +18,7 @@ interface CustomSpeechRecognition extends SpeechRecognition {
 
 export default function VoiceTranslator() {
   const [isRecording, setIsRecording] = useState(false);
-  const [finalTranscript, setFinalTranscript] = useState('');
-  const [interimTranscript, setInterimTranscript] = useState('');
-  const [isRefining, setIsRefining] = useState(false);
-  const [refinedResult, setRefinedResult] = useState<ImproveTranslationAccuracyOutput | null>(null);
+  const [transcript, setTranscript] = useState('');
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const { toast } = useToast();
@@ -44,13 +41,14 @@ export default function VoiceTranslator() {
     recognition.interimResults = true;
     recognition.lang = 'en-US';
 
+    let finalTranscript = '';
     recognition.onstart = () => {
       setIsRecording(true);
-      setRefinedResult(null);
     };
 
     recognition.onend = () => {
       setIsRecording(false);
+      finalTranscript = ''; // Reset on stop
     };
 
     recognition.onerror = (event) => {
@@ -63,22 +61,16 @@ export default function VoiceTranslator() {
     };
     
     recognition.onresult = (event) => {
-      let interim = '';
-      let final = '';
-
-      for (let i = event.resultIndex; i < event.results.length; ++i) {
+      let interimTranscript = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcriptPart = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          final += event.results[i][0].transcript;
+          finalTranscript += transcriptPart;
         } else {
-          interim += event.results[i][0].transcript;
+          interimTranscript += transcriptPart;
         }
       }
-
-      setInterimTranscript(interim);
-      if (final) {
-        setFinalTranscript(prev => (prev ? `${prev.trim()} ${final.trim()}` : final.trim()).trim());
-        setInterimTranscript('');
-      }
+      setTranscript(finalTranscript + interimTranscript);
     };
     
     recognitionRef.current = recognition;
@@ -92,8 +84,7 @@ export default function VoiceTranslator() {
     if (isRecording) {
       recognitionRef.current?.stop();
     } else {
-      setFinalTranscript('');
-      setInterimTranscript('');
+      setTranscript('');
       recognitionRef.current?.start();
     }
   };
@@ -114,9 +105,12 @@ export default function VoiceTranslator() {
       });
     }
   };
+  
+  const [isRefining, setIsRefining] = useState(false);
+  const [refinedResult, setRefinedResult] = useState<ImproveTranslationAccuracyOutput | null>(null);
 
   const handleRefineText = async () => {
-    if (!finalTranscript.trim()) {
+    if (!transcript.trim()) {
       toast({
         variant: 'destructive',
         title: 'Nothing to Refine',
@@ -127,7 +121,7 @@ export default function VoiceTranslator() {
     setIsRefining(true);
     setRefinedResult(null);
     try {
-      const result = await improveTranslationAccuracy({ text: finalTranscript });
+      const result = await improveTranslationAccuracy({ text: transcript });
       setRefinedResult(result);
     } catch (error) {
       toast({
@@ -141,8 +135,8 @@ export default function VoiceTranslator() {
   };
 
   const handleSave = () => {
-    if (!finalTranscript.trim()) return;
-    const blob = new Blob([finalTranscript], { type: 'text/plain' });
+    if (!transcript.trim()) return;
+    const blob = new Blob([transcript], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -153,8 +147,6 @@ export default function VoiceTranslator() {
     URL.revokeObjectURL(url);
     toast({ title: 'Transcript Saved!' });
   };
-
-  const fullTranscript = `${finalTranscript} ${interimTranscript}`.trim();
 
   return (
     <div className="flex flex-col items-center justify-center gap-8">
@@ -200,20 +192,20 @@ export default function VoiceTranslator() {
           <CardContent>
             <Textarea
               readOnly
-              value={fullTranscript}
+              value={transcript}
               placeholder="Start recording to see your transcript..."
               className="h-64 resize-none text-base bg-background"
             />
             {isRecording && <p className='text-sm text-muted-foreground mt-2'>Listening...</p>}
           </CardContent>
           <CardFooter className="flex-col sm:flex-row gap-2">
-            <Button variant="outline" onClick={() => handleCopy(finalTranscript, 'Transcript')} disabled={!finalTranscript}>
+            <Button variant="outline" onClick={() => handleCopy(transcript, 'Transcript')} disabled={!transcript}>
               <Copy className="mr-2 h-4 w-4" /> Copy
             </Button>
-            <Button onClick={handleSave} variant="outline" disabled={!finalTranscript}>
+            <Button onClick={handleSave} variant="outline" disabled={!transcript}>
               <Download className="mr-2 h-4 w-4" /> Save
             </Button>
-            <Button onClick={handleRefineText} disabled={!finalTranscript || isRefining} className="bg-accent hover:bg-accent/90">
+            <Button onClick={handleRefineText} disabled={!transcript || isRefining} className="bg-accent hover:bg-accent/90">
               <Sparkles className="mr-2 h-4 w-4" /> Refine with AI
             </Button>
           </CardFooter>

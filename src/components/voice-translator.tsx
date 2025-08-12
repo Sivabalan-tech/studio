@@ -80,16 +80,15 @@ export default function VoiceTranslator() {
     
     recognition.onresult = (event) => {
       let interim_transcript = '';
-      let final_transcript = '';
+      finalTranscriptRef.current = '';
 
-      for (let i = event.resultIndex; i < event.results.length; ++i) {
+      for (let i = 0; i < event.results.length; ++i) {
         if (event.results[i].isFinal) {
-          final_transcript += event.results[i][0].transcript;
+          finalTranscriptRef.current += event.results[i][0].transcript;
         } else {
           interim_transcript += event.results[i][0].transcript;
         }
       }
-      finalTranscriptRef.current += final_transcript;
       setTranscript(finalTranscriptRef.current + interim_transcript);
     };
     
@@ -158,17 +157,25 @@ export default function VoiceTranslator() {
   };
 
   const handleSave = () => {
-    if (!transcript.trim()) return;
-    const blob = new Blob([transcript], { type: 'text/plain' });
+    const originalTranscript = transcript.trim();
+    if (!originalTranscript) return;
+
+    let contentToSave = `Original Transcript:\n${originalTranscript}\n\n`;
+
+    if (refinedResult && refinedResult.refinedText) {
+      contentToSave += `Translated Sentence:\n${refinedResult.refinedText}`;
+    }
+
+    const blob = new Blob([contentToSave], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'linguascribe-transcript.txt';
+    a.download = 'linguascribe-translation.txt';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast({ title: 'Transcript Saved!' });
+    toast({ title: 'Translation Saved!' });
   };
 
   return (

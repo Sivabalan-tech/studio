@@ -1,9 +1,9 @@
 'use server';
 
 /**
- * @fileOverview AI flow for refining translated text, improving accuracy by considering context and nuance, correcting grammar, and suggesting alternative phrasings.
+ * @fileOverview AI flow for translating text to English and refining it for accuracy, context, and grammar.
  *
- * - improveTranslationAccuracy - A function that handles the text refinement process.
+ * - improveTranslationAccuracy - A function that handles the text translation and refinement process.
  * - ImproveTranslationAccuracyInput - The input type for the improveTranslationAccuracy function.
  * - ImproveTranslationAccuracyOutput - The return type for the improveTranslationAccuracy function.
  */
@@ -14,13 +14,13 @@ import {z} from 'genkit';
 const ImproveTranslationAccuracyInputSchema = z.object({
   text: z
     .string()
-    .describe("The translated text that needs to be refined for accuracy, context, and grammar."),
+    .describe("The text in any language that needs to be translated to English and refined."),
 });
 export type ImproveTranslationAccuracyInput = z.infer<typeof ImproveTranslationAccuracyInputSchema>;
 
 const ImproveTranslationAccuracyOutputSchema = z.object({
-  refinedText: z.string().describe("The refined text with improved accuracy, context, and grammar."),
-  alternativePhrasings: z.array(z.string()).describe("Suggested alternative phrasings for certain sections of the text.").optional(),
+  refinedText: z.string().describe("The refined English translation of the text."),
+  alternativePhrasings: z.array(z.string()).describe("Suggested alternative English phrasings for certain sections of the text.").optional(),
 });
 export type ImproveTranslationAccuracyOutput = z.infer<typeof ImproveTranslationAccuracyOutputSchema>;
 
@@ -32,13 +32,11 @@ const prompt = ai.definePrompt({
   name: 'improveTranslationAccuracyPrompt',
   input: {schema: ImproveTranslationAccuracyInputSchema},
   output: {schema: ImproveTranslationAccuracyOutputSchema},
-  prompt: `You are an AI assistant specialized in refining translated text to improve its accuracy, context, and grammar.
+  prompt: `You are an expert translator and AI assistant. Your task is to translate the given text into English. After translating, refine the English text to improve its accuracy, context, and grammar. Correct any grammatical errors and suggest alternative phrasings where applicable to enhance clarity and naturalness.
 
-  Given the following translated text, please provide a refined version that takes into account the context and nuance of the original language. Correct any grammatical errors and suggest alternative phrasings where applicable to enhance clarity and naturalness.
+  Original Text: {{{text}}}
 
-  Translated Text: {{{text}}}
-
-  Refined Text:`, // The response should be the refined text. `alternativePhrasings` can be in JSON if necessary
+  Translate the text to English and provide the most refined version.`,
 });
 
 const improveTranslationAccuracyFlow = ai.defineFlow(

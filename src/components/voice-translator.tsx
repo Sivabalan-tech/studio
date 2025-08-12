@@ -60,6 +60,8 @@ export default function VoiceTranslator() {
     recognition.lang = language;
 
     recognition.onstart = () => {
+      finalTranscriptRef.current = '';
+      setTranscript('');
       setIsRecording(true);
     };
 
@@ -78,15 +80,16 @@ export default function VoiceTranslator() {
     
     recognition.onresult = (event) => {
       let interim_transcript = '';
-      
+      let final_transcript = '';
+
       for (let i = event.resultIndex; i < event.results.length; ++i) {
         if (event.results[i].isFinal) {
-          finalTranscriptRef.current += event.results[i][0].transcript;
+          final_transcript += event.results[i][0].transcript;
         } else {
           interim_transcript += event.results[i][0].transcript;
         }
       }
-
+      finalTranscriptRef.current += final_transcript;
       setTranscript(finalTranscriptRef.current + interim_transcript);
     };
     
@@ -103,6 +106,7 @@ export default function VoiceTranslator() {
     } else {
       finalTranscriptRef.current = '';
       setTranscript('');
+      setRefinedResult(null);
       recognitionRef.current?.start();
     }
   };
@@ -132,7 +136,7 @@ export default function VoiceTranslator() {
     if (!textToRefine) {
       toast({
         variant: 'destructive',
-        title: 'Nothing to Refine',
+        title: 'Nothing to Translate',
         description: 'Please record some audio first.',
       });
       return;
@@ -145,8 +149,8 @@ export default function VoiceTranslator() {
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'AI Refinement Failed',
-        description: 'An error occurred while refining the text.',
+        title: 'AI Translation Failed',
+        description: 'An error occurred while translating the text.',
       });
     } finally {
       setIsRefining(false);
@@ -219,7 +223,7 @@ export default function VoiceTranslator() {
           <CardHeader>
             <CardTitle>Live Transcript</CardTitle>
             <CardDescription>
-              Your translated voice appears here in real-time.
+              Your spoken words appear here in real-time.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -239,7 +243,7 @@ export default function VoiceTranslator() {
               <Download className="mr-2 h-4 w-4" /> Save
             </Button>
             <Button onClick={handleRefineText} disabled={!transcript || isRefining} className="bg-accent hover:bg-accent/90">
-              <Sparkles className="mr-2 h-4 w-4" /> Refine with AI
+              <Sparkles className="mr-2 h-4 w-4" /> Translate to English
             </Button>
           </CardFooter>
         </Card>
@@ -248,20 +252,20 @@ export default function VoiceTranslator() {
           {isRefining && (
             <div className="flex flex-col items-center justify-center h-full rounded-lg border border-dashed shadow-sm p-8">
               <Loader2 className="h-12 w-12 animate-spin text-primary" />
-              <p className="mt-4 text-muted-foreground">AI is refining your text...</p>
+              <p className="mt-4 text-muted-foreground">Translating and refining...</p>
             </div>
           )}
           {refinedResult && (
             <Card className="w-full shadow-lg animate-in fade-in-50">
               <CardHeader>
-                <CardTitle>AI Refinement</CardTitle>
+                <CardTitle>English Translation & Refinement</CardTitle>
                 <CardDescription>
-                  Improved text with grammar corrections and new phrasings.
+                  Your text translated into English and improved by AI.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <h3 className="font-semibold mb-2">Refined Text</h3>
+                  <h3 className="font-semibold mb-2">Refined English Text</h3>
                   <div className='p-4 bg-muted/50 rounded-md relative group'>
                     <p className="text-foreground/90">{refinedResult.refinedText}</p>
                     <Button

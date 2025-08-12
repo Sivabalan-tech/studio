@@ -29,6 +29,7 @@ const supportedLanguages = [
   { code: 'ru-RU', name: 'Russian' },
   { code: 'pt-BR', name: 'Portuguese (Brazil)' },
   { code: 'hi-IN', name: 'Hindi' },
+  { code: 'ta-IN', name: 'Tamil' },
 ];
 
 export default function VoiceTranslator() {
@@ -76,19 +77,18 @@ export default function VoiceTranslator() {
     };
     
     recognition.onresult = (event) => {
-      let interimTranscript = '';
-      let currentFinalTranscript = '';
+      let interim_transcript = '';
+      let final_transcript = '';
 
-      for (let i = 0; i < event.results.length; i++) {
-        const transcriptPart = event.results[i][0].transcript;
+      for (let i = 0; i < event.results.length; ++i) {
         if (event.results[i].isFinal) {
-          currentFinalTranscript += transcriptPart;
+          final_transcript += event.results[i][0].transcript;
         } else {
-          interimTranscript += transcriptPart;
+          interim_transcript += event.results[i][0].transcript;
         }
       }
-      finalTranscriptRef.current = currentFinalTranscript;
-      setTranscript(finalTranscriptRef.current + interimTranscript);
+      finalTranscriptRef.current = final_transcript;
+      setTranscript(final_transcript + interim_transcript);
     };
     
     recognitionRef.current = recognition;

@@ -73,10 +73,10 @@ export default function VoiceTranslator() {
           interim += event.results[i][0].transcript;
         }
       }
-      
+
       setInterimTranscript(interim);
       if (final) {
-        setFinalTranscript(prev => prev ? `${prev.trim()} ${final.trim()}`.trim() : final.trim());
+        setFinalTranscript(prev => (prev ? `${prev.trim()} ${final.trim()}` : final.trim()).trim());
         setInterimTranscript('');
       }
     };

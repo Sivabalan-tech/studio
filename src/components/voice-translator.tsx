@@ -21,6 +21,7 @@ export default function VoiceTranslator() {
   const [transcript, setTranscript] = useState('');
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
+  const finalTranscriptRef = useRef('');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -41,14 +42,12 @@ export default function VoiceTranslator() {
     recognition.interimResults = true;
     recognition.lang = 'en-US';
 
-    let finalTranscript = '';
     recognition.onstart = () => {
       setIsRecording(true);
     };
 
     recognition.onend = () => {
       setIsRecording(false);
-      finalTranscript = ''; // Reset on stop
     };
 
     recognition.onerror = (event) => {
@@ -65,12 +64,12 @@ export default function VoiceTranslator() {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const transcriptPart = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          finalTranscript += transcriptPart;
+          finalTranscriptRef.current += transcriptPart + ' ';
         } else {
           interimTranscript += transcriptPart;
         }
       }
-      setTranscript(finalTranscript + interimTranscript);
+      setTranscript(finalTranscriptRef.current + interimTranscript);
     };
     
     recognitionRef.current = recognition;
@@ -84,6 +83,7 @@ export default function VoiceTranslator() {
     if (isRecording) {
       recognitionRef.current?.stop();
     } else {
+      finalTranscriptRef.current = '';
       setTranscript('');
       recognitionRef.current?.start();
     }

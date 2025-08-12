@@ -80,8 +80,8 @@ export default function VoiceTranslator() {
 
       for (let i = 0; i < event.results.length; i++) {
         const transcriptPart = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          finalTranscript += transcriptPart;
+        if (event.results[i].isFinal && event.results[i][0].confidence > 0) {
+          finalTranscript += transcriptPart + ' ';
         } else {
           interimTranscript += transcriptPart;
         }

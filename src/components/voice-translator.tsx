@@ -36,10 +36,15 @@ export default function VoiceTranslator() {
   const [isRecording, setIsRecording] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [language, setLanguage] = useState('en-US');
+  const [targetLanguage, setTargetLanguage] = useState('ta-IN');
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const finalTranscriptRef = useRef('');
   const { toast } = useToast();
+  
+  const getLanguageName = (code: string) => {
+    return supportedLanguages.find(lang => lang.code === code)?.name || code;
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -80,15 +85,20 @@ export default function VoiceTranslator() {
     
     recognition.onresult = (event) => {
       let interim_transcript = '';
-      finalTranscriptRef.current = '';
+      let final_transcript = '';
 
-      for (let i = 0; i < event.results.length; ++i) {
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
         if (event.results[i].isFinal) {
-          finalTranscriptRef.current += event.results[i][0].transcript;
+          final_transcript += event.results[i][0].transcript;
         } else {
           interim_transcript += event.results[i][0].transcript;
         }
       }
+
+      if (final_transcript) {
+        finalTranscriptRef.current += (finalTranscriptRef.current.length > 0 ? ' ' : '') + final_transcript;
+      }
+      
       setTranscript(finalTranscriptRef.current + interim_transcript);
     };
     
@@ -143,7 +153,7 @@ export default function VoiceTranslator() {
     setIsRefining(true);
     setRefinedResult(null);
     try {
-      const result = await improveTranslationAccuracy({ text: textToRefine });
+      const result = await improveTranslationAccuracy({ text: textToRefine, targetLanguage: getLanguageName(targetLanguage) });
       setRefinedResult(result);
     } catch (error) {
       toast({
@@ -160,10 +170,10 @@ export default function VoiceTranslator() {
     const originalTranscript = transcript.trim();
     if (!originalTranscript) return;
 
-    let contentToSave = `Original Transcript:\n${originalTranscript}\n\n`;
+    let contentToSave = `Original Transcript (${getLanguageName(language)}):\n${originalTranscript}\n\n`;
 
     if (refinedResult && refinedResult.refinedText) {
-      contentToSave += `Translated Sentence:\n${refinedResult.refinedText}`;
+      contentToSave += `Translated Sentence (${getLanguageName(targetLanguage)}):\n${refinedResult.refinedText}`;
     }
 
     const blob = new Blob([contentToSave], { type: 'text/plain;charset=utf-8' });
@@ -190,22 +200,25 @@ export default function VoiceTranslator() {
       </header>
 
       <div className="flex flex-col sm:flex-row items-center gap-4">
-        <Select value={language} onValueChange={setLanguage} disabled={isRecording}>
-          <SelectTrigger className="w-[220px]">
-            <SelectValue placeholder="Select Language" />
-          </SelectTrigger>
-          <SelectContent>
-            {supportedLanguages.map(lang => (
-              <SelectItem key={lang.code} value={lang.code}>{lang.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium text-center text-muted-foreground">Speak in</p>
+          <Select value={language} onValueChange={setLanguage} disabled={isRecording}>
+            <SelectTrigger className="w-[220px]">
+              <SelectValue placeholder="Select Language" />
+            </SelectTrigger>
+            <SelectContent>
+              {supportedLanguages.map(lang => (
+                <SelectItem key={lang.code} value={lang.code}>{lang.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         <Button
           size="lg"
           onClick={handleToggleRecording}
           className={cn(
-            "w-48 h-12 rounded-full text-lg font-semibold shadow-lg transition-all duration-300 transform hover:scale-105",
+            "w-48 h-12 rounded-full text-lg font-semibold shadow-lg transition-all duration-300 transform hover:scale-105 self-end",
             isRecording ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary/90'
           )}
           aria-label={isRecording ? 'Stop Recording' : 'Start Recording'}
@@ -222,6 +235,20 @@ export default function VoiceTranslator() {
             </>
           )}
         </Button>
+
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium text-center text-muted-foreground">Translate to</p>
+          <Select value={targetLanguage} onValueChange={setTargetLanguage} disabled={isRecording}>
+            <SelectTrigger className="w-[220px]">
+              <SelectValue placeholder="Select Target Language" />
+            </SelectTrigger>
+            <SelectContent>
+              {supportedLanguages.map(lang => (
+                <SelectItem key={lang.code} value={lang.code}>{lang.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
 
@@ -230,7 +257,7 @@ export default function VoiceTranslator() {
           <CardHeader>
             <CardTitle>Live Transcript</CardTitle>
             <CardDescription>
-              Your spoken words appear here in real-time.
+              Your spoken words appear here in real-time. ({getLanguageName(language)})
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -250,7 +277,7 @@ export default function VoiceTranslator() {
               <Download className="mr-2 h-4 w-4" /> Save
             </Button>
             <Button onClick={handleRefineText} disabled={!transcript || isRefining} className="bg-accent hover:bg-accent/90">
-              <Sparkles className="mr-2 h-4 w-4" /> Translate to English
+              <Sparkles className="mr-2 h-4 w-4" /> Translate
             </Button>
           </CardFooter>
         </Card>
@@ -265,14 +292,14 @@ export default function VoiceTranslator() {
           {refinedResult && (
             <Card className="w-full shadow-lg animate-in fade-in-50">
               <CardHeader>
-                <CardTitle>English Translation & Refinement</CardTitle>
+                <CardTitle>Translation &amp; Refinement</CardTitle>
                 <CardDescription>
-                  Your text translated into English and improved by AI.
+                  Your text translated into {getLanguageName(targetLanguage)} and improved by AI.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <h3 className="font-semibold mb-2">Refined English Text</h3>
+                  <h3 className="font-semibold mb-2">Refined Text</h3>
                   <div className='p-4 bg-muted/50 rounded-md relative group'>
                     <p className="text-foreground/90">{refinedResult.refinedText}</p>
                     <Button

@@ -77,16 +77,17 @@ export default function VoiceTranslator() {
     
     recognition.onresult = (event) => {
       let interimTranscript = '';
-      finalTranscriptRef.current = ''
+      let finalTranscript = '';
       for (let i = 0; i < event.results.length; i++) {
         const transcriptPart = event.results[i][0].transcript;
         if (event.results[i].isFinal) {
-          finalTranscriptRef.current += transcriptPart + ' ';
+          finalTranscript += transcriptPart + ' ';
         } else {
           interimTranscript += transcriptPart;
         }
       }
-      setTranscript(finalTranscriptRef.current + interimTranscript);
+      finalTranscriptRef.current = finalTranscript;
+      setTranscript(finalTranscript + interimTranscript);
     };
     
     recognitionRef.current = recognition;
@@ -127,7 +128,8 @@ export default function VoiceTranslator() {
   const [refinedResult, setRefinedResult] = useState<ImproveTranslationAccuracyOutput | null>(null);
 
   const handleRefineText = async () => {
-    if (!transcript.trim()) {
+    const textToRefine = transcript.trim();
+    if (!textToRefine) {
       toast({
         variant: 'destructive',
         title: 'Nothing to Refine',
@@ -138,7 +140,7 @@ export default function VoiceTranslator() {
     setIsRefining(true);
     setRefinedResult(null);
     try {
-      const result = await improveTranslationAccuracy({ text: transcript });
+      const result = await improveTranslationAccuracy({ text: textToRefine });
       setRefinedResult(result);
     } catch (error) {
       toast({
@@ -290,3 +292,5 @@ export default function VoiceTranslator() {
     </div>
   );
 }
+
+    

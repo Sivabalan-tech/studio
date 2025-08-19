@@ -3,14 +3,13 @@
 import { improveTranslationAccuracy, type ImproveTranslationAccuracyOutput } from '@/ai/flows/improve-translation-accuracy';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { Copy, Download, Loader2, Mic, MicOff, Sparkles } from 'lucide-react';
+import { ArrowRight, Copy, Download, Languages, Loader2, Mic, MicOff, Sparkles, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from './ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card';
+import { Card, CardContent, CardHeader } from './ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Textarea } from './ui/textarea';
 
-// Define the SpeechRecognition interface for TypeScript
 interface CustomSpeechRecognition extends SpeechRecognition {
   continuous: boolean;
   interimResults: boolean;
@@ -40,7 +39,7 @@ export default function VoiceTranslator() {
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
   const { toast } = useToast();
-  
+
   const getLanguageName = (code: string) => {
     return supportedLanguages.find(lang => lang.code === code)?.name || code;
   };
@@ -64,49 +63,45 @@ export default function VoiceTranslator() {
     recognition.lang = language;
 
     recognition.onstart = () => {
-      setTranscript('');
-      setRefinedResult(null);
       setIsRecording(true);
     };
 
     recognition.onend = () => {
-      setIsRecording(false);
+      if (isRecording) {
+        setIsRecording(false)
+      }
     };
-
+    
     recognition.onerror = (event) => {
       toast({
         variant: 'destructive',
         title: 'Speech Recognition Error',
         description: `An error occurred: ${event.error}`,
       });
-      setIsRecording(false);
+      if (isRecording) {
+        setIsRecording(false);
+      }
     };
     
     recognition.onresult = (event) => {
-      let interim_transcript = '';
       let final_transcript = '';
-
       for (let i = 0; i < event.results.length; ++i) {
-        if (event.results[i].isFinal) {
-          final_transcript += event.results[i][0].transcript;
-        } else {
-          interim_transcript += event.results[i][0].transcript;
-        }
+        final_transcript += event.results[i][0].transcript;
       }
-      
-      setTranscript(final_transcript + interim_transcript);
+      setTranscript(final_transcript);
     };
     
     recognitionRef.current = recognition;
 
     return () => {
-      recognitionRef.current?.stop();
+      recognitionRef.current?.abort();
     }
-  }, [toast, language]);
+  }, [language, isRecording, toast]);
 
   const handleToggleRecording = () => {
     if (isRecording) {
       recognitionRef.current?.stop();
+      setIsRecording(false);
     } else {
       setTranscript('');
       setRefinedResult(null);
@@ -140,7 +135,7 @@ export default function VoiceTranslator() {
       toast({
         variant: 'destructive',
         title: 'Nothing to Translate',
-        description: 'Please record some audio first.',
+        description: 'Please record some audio or type some text first.',
       });
       return;
     }
@@ -174,7 +169,7 @@ export default function VoiceTranslator() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'linguascribe-translation.txt';
+    a.download = 'wordweaver-translation.txt';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -183,21 +178,21 @@ export default function VoiceTranslator() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center gap-8">
-      <header className="text-center">
-        <h1 className="text-4xl md:text-5xl font-bold font-headline bg-gradient-to-r from-primary to-accent text-transparent bg-clip-text">
-          LinguaScribe
+    <div className="flex flex-col items-center justify-center min-h-screen bg-grid-zinc-700/[0.2] p-4 md:p-8">
+      <header className="text-center mb-10">
+        <h1 className="text-5xl md:text-7xl font-black font-headline bg-gradient-to-r from-slate-200 via-slate-300 to-slate-400 text-transparent bg-clip-text pb-2">
+          WordWeaver
         </h1>
-        <p className="mt-2 text-lg text-muted-foreground">
-          Translate, Transcribe, and Refine with AI.
+        <p className="mt-2 text-lg text-muted-foreground max-w-2xl">
+          Speak, translate, and refine your words with the power of AI. Your voice, reimagined.
         </p>
       </header>
 
-      <div className="flex flex-col sm:flex-row items-center gap-4">
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium text-center text-muted-foreground">Speak in</p>
+      <div className="flex items-center justify-center gap-4 md:gap-8 mb-10 w-full max-w-2xl">
+        <div className="flex-1 flex flex-col gap-2 items-center">
+          <label className="text-sm font-medium text-muted-foreground flex items-center gap-2"><Volume2 size={16}/> Speak In</label>
           <Select value={language} onValueChange={setLanguage} disabled={isRecording}>
-            <SelectTrigger className="w-[220px]">
+            <SelectTrigger className="w-full">
               <SelectValue placeholder="Select Language" />
             </SelectTrigger>
             <SelectContent>
@@ -208,32 +203,29 @@ export default function VoiceTranslator() {
           </Select>
         </div>
 
-        <Button
-          size="lg"
-          onClick={handleToggleRecording}
-          className={cn(
-            "w-48 h-12 rounded-full text-lg font-semibold shadow-lg transition-all duration-300 transform hover:scale-105 self-end",
-            isRecording ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary/90'
-          )}
-          aria-label={isRecording ? 'Stop Recording' : 'Start Recording'}
-        >
-          {isRecording ? (
-            <>
-              <MicOff className="mr-2 h-6 w-6 animate-pulse" />
-              Stop
-            </>
-          ) : (
-            <>
-              <Mic className="mr-2 h-6 w-6" />
-              Start
-            </>
-          )}
-        </Button>
-
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium text-center text-muted-foreground">Translate to</p>
+        <div className="flex-shrink-0">
+          <Button
+            size="icon"
+            onClick={handleToggleRecording}
+            className={cn(
+              "w-20 h-20 rounded-full text-lg font-semibold shadow-lg transition-all duration-300 transform hover:scale-110",
+              "bg-gradient-to-br from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700",
+              isRecording && 'bg-gradient-to-br from-red-500 to-orange-600 hover:from-red-600 hover:to-orange-700 animate-pulse'
+            )}
+            aria-label={isRecording ? 'Stop Recording' : 'Start Recording'}
+          >
+            {isRecording ? (
+              <MicOff className="h-8 w-8" />
+            ) : (
+              <Mic className="h-8 w-8" />
+            )}
+          </Button>
+        </div>
+        
+        <div className="flex-1 flex flex-col gap-2 items-center">
+          <label className="text-sm font-medium text-muted-foreground flex items-center gap-2"><Languages size={16}/> Translate To</label>
           <Select value={targetLanguage} onValueChange={setTargetLanguage} disabled={isRecording}>
-            <SelectTrigger className="w-[220px]">
+            <SelectTrigger className="w-full">
               <SelectValue placeholder="Select Target Language" />
             </SelectTrigger>
             <SelectContent>
@@ -245,57 +237,49 @@ export default function VoiceTranslator() {
         </div>
       </div>
 
-
-      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-8">
-        <Card className="w-full shadow-lg">
+      <main className="w-full max-w-6xl grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+        <Card className="w-full bg-secondary/30 backdrop-blur-sm border-white/10 shadow-lg">
           <CardHeader>
-            <CardTitle>Live Transcript</CardTitle>
-            <CardDescription>
-              Your spoken words appear here in real-time. ({getLanguageName(language)})
-            </CardDescription>
+              <div className="flex justify-between items-center">
+                <h2 className="text-xl font-bold">Your Voice</h2>
+                <span className="text-sm font-medium text-muted-foreground">{getLanguageName(language)}</span>
+              </div>
           </CardHeader>
           <CardContent>
             <Textarea
-              readOnly
               value={transcript}
-              placeholder="Start recording to see your transcript..."
-              className="h-64 resize-none text-base bg-background"
+              onChange={(e) => setTranscript(e.target.value)}
+              placeholder={isRecording ? "Listening..." : "Start recording or type here..."}
+              className="h-64 resize-none text-base bg-background/50 border-white/10 focus-visible:ring-offset-0 focus-visible:ring-indigo-500"
             />
-            {isRecording && <p className='text-sm text-muted-foreground mt-2'>Listening...</p>}
           </CardContent>
-          <CardFooter className="flex-col sm:flex-row gap-2">
-            <Button variant="outline" onClick={() => handleCopy(transcript, 'Transcript')} disabled={!transcript}>
-              <Copy className="mr-2 h-4 w-4" /> Copy
-            </Button>
-            <Button onClick={handleSave} variant="outline" disabled={!transcript}>
-              <Download className="mr-2 h-4 w-4" /> Save
-            </Button>
-            <Button onClick={handleRefineText} disabled={!transcript || isRefining} className="bg-accent hover:bg-accent/90">
-              <Sparkles className="mr-2 h-4 w-4" /> Translate
-            </Button>
-          </CardFooter>
         </Card>
 
-        <div className="w-full">
-          {isRefining && (
-            <div className="flex flex-col items-center justify-center h-full rounded-lg border border-dashed shadow-sm p-8">
-              <Loader2 className="h-12 w-12 animate-spin text-primary" />
-              <p className="mt-4 text-muted-foreground">Translating and refining...</p>
+        <div className="w-full relative">
+            <div className="absolute left-1/2 -translate-x-1/2 -top-12 md:top-1/2 md:-left-4 md:-translate-y-1/2 z-10">
+              <Button onClick={handleRefineText} disabled={!transcript || isRefining} className="bg-gradient-to-br from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-primary-foreground rounded-full w-14 h-14 md:w-16 md:h-16 shadow-lg transform hover:scale-110 transition-transform">
+                {isRefining ? <Loader2 className="h-6 w-6 animate-spin"/> : <Sparkles className="h-6 w-6" />}
+              </Button>
             </div>
-          )}
-          {refinedResult && (
-            <Card className="w-full shadow-lg animate-in fade-in-50">
-              <CardHeader>
-                <CardTitle>Translation &amp; Refinement</CardTitle>
-                <CardDescription>
-                  Your text translated into {getLanguageName(targetLanguage)} and improved by AI.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <h3 className="font-semibold mb-2">Refined Text</h3>
-                  <div className='p-4 bg-muted/50 rounded-md relative group'>
-                    <p className="text-foreground/90">{refinedResult.refinedText}</p>
+
+            <Card className="w-full bg-secondary/30 backdrop-blur-sm border-white/10 shadow-lg min-h-[358px] flex items-center justify-center">
+            {isRefining && (
+              <div className="flex flex-col items-center justify-center text-center p-8">
+                <Loader2 className="h-12 w-12 animate-spin text-purple-400" />
+                <p className="mt-4 text-muted-foreground">Weaving words with AI...</p>
+              </div>
+            )}
+            {!isRefining && refinedResult && (
+              <div className="w-full animate-in fade-in-50">
+                <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <h2 className="text-xl font-bold">AI Translation</h2>
+                        <span className="text-sm font-medium text-muted-foreground">{getLanguageName(targetLanguage)}</span>
+                    </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className='p-4 bg-background/50 rounded-md relative group'>
+                    <p className="text-foreground/90 min-h-[50px]">{refinedResult.refinedText}</p>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -305,22 +289,27 @@ export default function VoiceTranslator() {
                       <Copy className="h-4 w-4" />
                     </Button>
                   </div>
+                </CardContent>
+              </div>
+            )}
+             {!isRefining && !refinedResult && (
+                <div className="text-center p-8">
+                    <Sparkles className="mx-auto h-12 w-12 text-muted-foreground/50" />
+                    <p className="mt-4 text-muted-foreground">Your translation will appear here.</p>
                 </div>
-                {refinedResult.alternativePhrasings && refinedResult.alternativePhrasings.length > 0 && (
-                  <div>
-                    <h3 className="font-semibold mb-2">Alternative Phrasings</h3>
-                    <ul className="space-y-2 list-disc list-inside text-foreground/80">
-                      {refinedResult.alternativePhrasings.map((phrase, index) => (
-                        <li key={index}>{phrase}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
+            )}
+          </Card>
         </div>
-      </div>
+      </main>
+      
+      <footer className="mt-10 flex gap-4">
+        <Button variant="outline" onClick={() => handleCopy(transcript, 'Transcript')} disabled={!transcript} className="bg-secondary/30 border-white/10 hover:bg-secondary/50">
+          <Copy className="mr-2" /> Copy Original
+        </Button>
+        <Button variant="outline" onClick={handleSave} disabled={!transcript} className="bg-secondary/30 border-white/10 hover:bg-secondary/50">
+          <Download className="mr-2" /> Save Translation
+        </Button>
+      </footer>
     </div>
   );
 }

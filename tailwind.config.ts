@@ -9,6 +9,10 @@ export default {
   ],
   theme: {
     extend: {
+      backgroundImage: {
+        'grid-zinc-700/[0.2]': `linear-gradient(white 2px, transparent 2px), linear-gradient(to right, white 2px, #09090b 2px)`,
+        'grid-zinc-200/[0.2]': `linear-gradient(zinc-900 2px, transparent 2px), linear-gradient(to right, zinc-900 2px, white 2px)`,
+      },
       fontFamily: {
         body: ['Inter', 'sans-serif'],
         headline: ['Inter', 'sans-serif'],

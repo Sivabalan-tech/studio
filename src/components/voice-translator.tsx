@@ -39,7 +39,6 @@ export default function VoiceTranslator() {
   const [targetLanguage, setTargetLanguage] = useState('ta-IN');
 
   const recognitionRef = useRef<CustomSpeechRecognition | null>(null);
-  const finalTranscriptRef = useRef('');
   const { toast } = useToast();
   
   const getLanguageName = (code: string) => {
@@ -65,8 +64,8 @@ export default function VoiceTranslator() {
     recognition.lang = language;
 
     recognition.onstart = () => {
-      finalTranscriptRef.current = '';
       setTranscript('');
+      setRefinedResult(null);
       setIsRecording(true);
     };
 
@@ -87,19 +86,15 @@ export default function VoiceTranslator() {
       let interim_transcript = '';
       let final_transcript = '';
 
-      for (let i = event.resultIndex; i < event.results.length; ++i) {
+      for (let i = 0; i < event.results.length; ++i) {
         if (event.results[i].isFinal) {
-          final_transcript += event.results[i][0].transcript;
+          final_transcript += event.results[i][0].transcript + ' ';
         } else {
           interim_transcript += event.results[i][0].transcript;
         }
       }
-
-      if (final_transcript) {
-        finalTranscriptRef.current += (finalTranscriptRef.current.length > 0 ? ' ' : '') + final_transcript;
-      }
       
-      setTranscript(finalTranscriptRef.current + interim_transcript);
+      setTranscript(final_transcript + interim_transcript);
     };
     
     recognitionRef.current = recognition;
@@ -113,7 +108,6 @@ export default function VoiceTranslator() {
     if (isRecording) {
       recognitionRef.current?.stop();
     } else {
-      finalTranscriptRef.current = '';
       setTranscript('');
       setRefinedResult(null);
       recognitionRef.current?.start();
@@ -330,3 +324,5 @@ export default function VoiceTranslator() {
     </div>
   );
 }
+
+    
